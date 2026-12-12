@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#eaf3f3" />
+    <meta name="description" content="Explore country profiles with capital cities, languages, currencies, flags, and illustrated landscapes." />
+    <title>Country profile — Countries of the World</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="country-data.js" defer></script>
+    <script src="country-globe.js" defer></script>
+    <script src="country.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="index.html#home" aria-label="Countries of the World home">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span class="brand-name">WORLD<span>COUNTRIES</span></span>
+      </a>
+      <label class="header-search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <span class="sr-only">Search countries</span>
+        <input type="search" placeholder="Search countries" readonly onclick="location.href='index.html#countries'" />
+      </label>
+      <nav class="site-nav" aria-label="Main navigation">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false"><span class="theme-icon" aria-hidden="true"></span></button>
+        <a class="nav-cta" href="index.html#countries">All countries <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main class="country-page">
+      <div class="country-page-topline">
+        <a class="country-back" href="index.html#countries"><span aria-hidden="true">←</span> Back to all countries</a>
+        <span id="country-position">Country profile</span>
+      </div>
+
+      <div class="country-loading" id="country-loading" role="status">
+        <span class="loader" aria-hidden="true"></span>
+        <span>Loading the country profile…</span>
+      </div>
+
+      <section class="country-error" id="country-error" hidden role="alert">
+        <p class="section-kicker">A small detour</p>
+        <h1>We couldn't open this country page.</h1>
+        <p>Check your internet connection and try again.</p>
+        <button class="retry-button" id="country-retry" type="button">Try again <span aria-hidden="true">↗</span></button>
+      </section>
+
+      <section class="country-not-found" id="country-not-found" hidden role="status">
+        <p class="section-kicker">Country not found</p>
+        <h1>This country profile wasn't found.</h1>
+        <a class="about-link" href="index.html#countries">Return to all countries <span aria-hidden="true">↗</span></a>
+      </section>
+
+      <article class="country-profile" id="country-profile" hidden>
+        <div class="country-profile-hero">
+          <img class="country-profile-landscape" id="profile-landscape" alt="" />
+          <div class="country-profile-shade"></div>
+          <div class="country-profile-copy">
+            <p class="section-kicker"><span class="eyebrow-dot"></span><span id="profile-region"></span><span class="profile-kicker-label">COUNTRY PROFILE</span></p>
+            <h1 id="profile-name"></h1>
+            <p class="country-native">Native name <em id="profile-native"></em></p>
+            <p class="country-coordinate" id="profile-coordinate"></p>
+            <p class="country-intro" id="profile-intro"></p>
+            <a class="button button-primary" href="#country-facts">Explore key facts <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="country-profile-flag-wrap">
+            <span class="flag-corner-label">NATIONAL FLAG</span>
+            <img class="country-profile-flag" id="profile-flag" alt="" />
+            <span class="country-profile-code" id="profile-flag-fallback" hidden></span>
+            <span class="country-profile-label">A mark of identity</span>
+          </div>
+        </div>
+
+        <section class="country-bento" id="country-facts" aria-label="Country dossier">
+          <article class="bento-map">
+            <div class="bento-heading"><span>LOCATION ON EARTH</span><span id="profile-code">—</span></div>
+            <div class="country-globe-shell" id="profile-earth" role="img" aria-label="Interactive 3D Earth showing this country's location">
+              <canvas id="profile-earth-canvas"></canvas>
+              <div class="profile-earth-marker" aria-hidden="true"><span></span></div>
+              <div class="profile-earth-status">
+                <span id="profile-earth-region">COUNTRY LOCATION</span>
+                <strong id="profile-earth-name"></strong>
+                <small id="profile-earth-coordinate"></small>
+              </div>
+              <span class="profile-earth-hint">DRAG TO EXPLORE</span>
+            </div>
+            <div class="bento-vitals">
+              <div><span>Capital</span><strong id="profile-capital"></strong></div>
+              <div><span>Region</span><strong id="profile-subregion"></strong></div>
+              <div><span>Population</span><strong id="vital-population">Reference data</strong></div>
+              <div><span>Country code</span><strong class="mono" id="profile-code-duplicate"></strong></div>
+            </div>
+          </article>
+
+          <article class="bento-vitals-tile">
+            <div class="bento-heading"><span>QUICK VITALS</span><span>02</span></div>
+            <div class="vitals-grid">
+              <div><span>Currency</span><strong id="vital-currency"></strong></div>
+              <div><span>Language</span><strong id="vital-language"></strong></div>
+              <div><span>Timezone</span><strong id="vital-timezone"></strong></div>
+              <div><span>Calling code</span><strong id="profile-phone"></strong></div>
+              <div><span>Driving side</span><strong id="vital-driving"></strong></div>
+              <div><span>Area</span><strong id="vital-area">Reference data</strong></div>
+            </div>
+          </article>
+
+          <article class="bento-identity">
+            <div class="bento-heading"><span>FLAG &amp; IDENTITY</span><span>03</span></div>
+            <div class="identity-content">
+              <img class="bento-flag" id="bento-profile-flag" alt="" />
+              <div>
+                <span id="profile-native-bento"></span>
+                <strong id="profile-name-bento"></strong>
+                <p>National colors mark a place and its shared identity.</p>
+                <img class="bento-emblem" id="bento-profile-emblem" alt="" />
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-postcards">
+            <div class="bento-heading"><span>VISUAL POSTCARDS</span><span>04</span></div>
+            <div class="postcard-strip">
+              <figure><img id="postcard-nature" alt="" loading="lazy" /><figcaption>NATURE</figcaption></figure>
+              <figure><img id="postcard-place" alt="" loading="lazy" /><figcaption>PLACE</figcaption></figure>
+              <figure><img id="postcard-culture" alt="" loading="lazy" /><figcaption>CULTURE</figcaption></figure>
+            </div>
+          </article>
+        </section>
+
+        <section class="country-about" aria-labelledby="country-about-title">
+          <div class="country-about-heading">
+            <p class="section-kicker">COUNTRY FACTS <span>01 / 02</span></p>
+            <h2 id="country-about-title">A closer look<br />at <em id="profile-heading-country">this country.</em></h2>
+            <p id="profile-summary"></p>
+          </div>
+          <div class="country-detail-grid">
+            <article class="country-detail-card">
+              <span class="detail-card-number">01</span>
+              <p class="section-kicker">WORDS & VOICES</p>
+              <h3>Languages</h3>
+              <ul class="detail-tags" id="profile-languages"></ul>
+            </article>
+            <article class="country-detail-card">
+              <span class="detail-card-number">02</span>
+              <p class="section-kicker">MONEY & TRADE</p>
+              <h3>Currency</h3>
+              <ul class="detail-tags" id="profile-currencies"></ul>
+            </article>
+            <article class="country-detail-card country-contact-card">
+              <span class="detail-card-number">03</span>
+              <p class="section-kicker">STAY CONNECTED</p>
+              <h3>Calling code</h3>
+              <p class="calling-code" id="profile-phone-detail"></p>
+              <p class="detail-card-note">Dialling prefixes can vary by area and provider.</p>
+            </article>
+          </div>
+        </section>
+
+        <nav class="country-pagination" aria-label="Browse nearby country profiles">
+          <a class="country-step previous" id="profile-previous" href="index.html#countries">
+            <span>PREVIOUS PLACE</span><strong></strong><span class="step-arrow" aria-hidden="true">←</span>
+          </a>
+          <a class="country-step next" id="profile-next" href="index.html#countries">
+            <span>NEXT PLACE</span><strong></strong><span class="step-arrow" aria-hidden="true">→</span>
+          </a>
+        </nav>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand" href="index.html#home" aria-label="Countries of the World home">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span class="brand-name">WORLD<span>COUNTRIES</span></span>
+      </a>
+      <p>Made for minds that wander.</p>
+      <a href="index.html#countries" class="back-top">Explore another place <span aria-hidden="true">↑</span></a>
+    </footer>
+  </body>
+</html>
