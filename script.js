@@ -39,6 +39,22 @@ let dragLastY = 0;
 let dragMoved = false;
 let animationFrame = 0;
 let cloudOffset = 0;
+let weatherGlobeFrame = 0;
+let weatherGlobeRotation = 0;
+let weatherGlobeTilt = 0;
+let weatherGlobeLatitude = null;
+let weatherGlobeLongitude = null;
+let weatherGlobeImage = null;
+let weatherGlobeSource = null;
+let weatherGlobePixels = null;
+let weatherGlobeDragging = false;
+let weatherGlobePointer = null;
+let weatherGlobeLastX = 0;
+let weatherGlobeLastY = 0;
+let weatherCloudOffset = 0;
+let weatherWindOffset = 0;
+let weatherForecastRequest = 0;
+let weatherForecastTimer = 0;
 const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const earthImageryUrl = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?service=WMS&request=GetMap&version=1.1.1&layers=BlueMarble_NextGeneration&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=2048&height=1024&format=image/jpeg";
 const earthNightLightsUrl = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?service=WMS&request=GetMap&version=1.1.1&layers=VIIRS_CityLights_2012&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=2048&height=1024&format=image/png";
@@ -68,6 +84,13 @@ function matchesRegion(country) {
   return country.region === selectedRegion;
 }
 
+function setProfileLink(link, country) {
+  link.href = "country.html";
+  link.addEventListener("click", () => {
+    sessionStorage.setItem("selected-country-code", country.code);
+  });
+}
+
 function showEarthLocation(country) {
   if (!country) return;
   const [latitude, longitude] = country.coordinates;
@@ -82,7 +105,7 @@ function showEarthLocation(country) {
   document.getElementById("earth-coordinate").textContent =
     `LAT ${Math.abs(latitude).toFixed(1)}°${latitude < 0 ? "S" : "N"} · LON ${Math.abs(longitude).toFixed(1)}°${longitude < 0 ? "W" : "E"}`;
   const profileLink = document.getElementById("earth-location-link");
-  profileLink.href = `country.html?code=${encodeURIComponent(country.code)}`;
+  setProfileLink(profileLink, country);
   profileLink.setAttribute("aria-label", `Open ${country.name} country profile`);
 }
 
@@ -167,6 +190,7 @@ function drawEarthPoints() {
       markerContext.stroke();
     }
   });
+
 }
 
 function drawEarthFrame() {
@@ -195,7 +219,7 @@ function drawEarthFrame() {
 function renderEarth(now) {
   const deltaSeconds = Math.min((now - (renderEarth.lastFrame || now)) / 1000, .05);
   if (globeMode === "rotating") {
-    currentRotation += (Math.PI * 2 / 48) * deltaSeconds;
+    currentRotation += (Math.PI * 2 / 94) * deltaSeconds;
   } else if (globeMode === "targeting") {
     const progress = Math.min((now - transitionStarted) / 1400, 1);
     const eased = progress * progress * (3 - 2 * progress);
@@ -304,6 +328,276 @@ function loadEarthImage(url) {
   });
 }
 
+function getWeatherDescription(code) {
+  if (code === 0) return "Clear";
+  if ([1, 2].includes(code)) return "Partly cloudy";
+  if (code === 3) return "Overcast";
+  if ([45, 48].includes(code)) return "Fog";
+  if ([51, 53, 55, 56, 57].includes(code)) return "Drizzle";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Rain";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "Snow";
+  if ([95, 96, 99].includes(code)) return "Thunderstorm";
+  return "Variable";
+}
+
+function formatWeatherDate(dateString) {
+  return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" })
+    .format(new Date(`${dateString}T12:00:00`));
+}
+
+function updateWeatherForecastStatus(message, isError = false) {
+  const status = document.getElementById("weather-forecast-status");
+  status.textContent = message;
+  status.dataset.error = String(isError);
+}
+
+async function loadWeatherForecast(latitude, longitude, placeName) {
+  const requestId = ++weatherForecastRequest;
+  updateWeatherForecastStatus(`Loading forecast for ${placeName}…`);
+  document.getElementById("weather-forecast-current").hidden = true;
+  document.getElementById("weather-forecast-days").replaceChildren();
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(latitude)}&longitude=${encodeURIComponent(longitude)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm&forecast_days=5&timezone=auto`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Forecast request failed (${response.status})`);
+    const forecast = await response.json();
+    if (requestId !== weatherForecastRequest) return;
+    const current = forecast.current;
+    const currentPanel = document.getElementById("weather-forecast-current");
+    currentPanel.hidden = false;
+    currentPanel.innerHTML = `
+      <div class="weather-current-summary">
+        <strong class="weather-current-temp">${Math.round(current.temperature_2m)}°</strong>
+        <span class="weather-current-description">${getWeatherDescription(current.weather_code)} · feels like ${Math.round(current.apparent_temperature)}°</span>
+      </div>
+      <div class="weather-current-metrics">
+        <div><strong>${Math.round(current.relative_humidity_2m)}%</strong><span>Humidity</span></div>
+        <div><strong>${Math.round(current.wind_speed_10m)} km/h</strong><span>Wind</span></div>
+        <div><strong>${current.precipitation} mm</strong><span>Precipitation</span></div>
+      </div>`;
+    const days = document.getElementById("weather-forecast-days");
+    const fragment = document.createDocumentFragment();
+    forecast.daily.time.forEach((date, index) => {
+      const day = document.createElement("article");
+      day.className = "weather-day";
+      day.innerHTML = `<strong>${formatWeatherDate(date)}</strong><span>${getWeatherDescription(forecast.daily.weather_code[index])}</span><span class="weather-day-temp">${Math.round(forecast.daily.temperature_2m_max[index])}° / ${Math.round(forecast.daily.temperature_2m_min[index])}°</span><span>${forecast.daily.precipitation_probability_max[index]}% rain</span>`;
+      fragment.appendChild(day);
+    });
+    days.replaceChildren(fragment);
+    updateWeatherForecastStatus(`${placeName} · 5-day forecast`);
+    document.getElementById("weather-forecast-updated").textContent =
+      `Live data · ${new Date(forecast.current.time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · Open-Meteo`;
+  } catch (error) {
+    if (requestId !== weatherForecastRequest) return;
+    console.error("Weather forecast could not be loaded:", error);
+    updateWeatherForecastStatus("Forecast unavailable. Check your connection and try again.", true);
+  }
+
+}
+
+function refreshSelectedWeatherForecast() {
+  const select = document.getElementById("weather-location");
+  if (!select.value) return;
+  const option = select.options[select.selectedIndex];
+  const [latitude, longitude] = select.value.split(",").map(Number);
+  loadWeatherForecast(latitude, longitude, option.dataset.placeName);
+}
+
+function startWeatherAutoRefresh() {
+  clearInterval(weatherForecastTimer);
+  weatherForecastTimer = setInterval(refreshSelectedWeatherForecast, 5 * 60 * 1000);
+}
+
+function stopWeatherAutoRefresh() {
+  clearInterval(weatherForecastTimer);
+  weatherForecastTimer = 0;
+}
+
+function populateWeatherLocations() {
+  const select = document.getElementById("weather-location");
+  const places = countries
+    .filter((country) => country.coordinates)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const fragment = document.createDocumentFragment();
+  places.forEach((country) => {
+    const option = document.createElement("option");
+    option.value = `${country.coordinates[0]},${country.coordinates[1]}`;
+    option.textContent = `${country.name} · ${country.capital || "Country center"}`;
+    option.dataset.placeName = country.name;
+    fragment.appendChild(option);
+  });
+  select.replaceChildren(fragment);
+  select.disabled = false;
+  select.addEventListener("change", () => {
+    const option = select.options[select.selectedIndex];
+    const [latitude, longitude] = select.value.split(",").map(Number);
+    weatherGlobeLatitude = latitude * Math.PI / 180;
+    weatherGlobeLongitude = longitude * Math.PI / 180;
+    weatherGlobeRotation = -weatherGlobeLongitude;
+    weatherGlobeTilt = weatherGlobeLatitude;
+    drawWeatherGlobe();
+    loadWeatherForecast(latitude, longitude, option.dataset.placeName);
+  });
+  if (places.length) {
+    const [latitude, longitude] = places[0].coordinates;
+    weatherGlobeLatitude = latitude * Math.PI / 180;
+    weatherGlobeLongitude = longitude * Math.PI / 180;
+    weatherGlobeRotation = -weatherGlobeLongitude;
+    weatherGlobeTilt = weatherGlobeLatitude;
+    loadWeatherForecast(latitude, longitude, places[0].name);
+  }
+}
+
+function drawWeatherGlobe() {
+  const canvas = document.getElementById("weather-renderer");
+  const context = canvas.getContext("2d");
+  const width = canvas.width;
+  const height = canvas.height;
+  if (!width || !height) return;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const radius = Math.min(width, height) * .47;
+  context.clearRect(0, 0, width, height);
+  const output = context.createImageData(width, height);
+  const pixels = output.data;
+  const source = weatherGlobeSource;
+  const sourceWidth = source?.width || 2048;
+  const sourceHeight = source?.height || 1024;
+  const sourcePixels = weatherGlobePixels;
+  const cosTilt = Math.cos(weatherGlobeTilt);
+  const sinTilt = Math.sin(weatherGlobeTilt);
+  for (let y = 0; y < height; y += 1) {
+    const relativeY = (centerY - y) / radius;
+    for (let x = 0; x < width; x += 1) {
+      const relativeX = (x - centerX) / radius;
+      const distanceSquared = relativeX * relativeX + relativeY * relativeY;
+      const pixelIndex = (y * width + x) * 4;
+      if (distanceSquared > 1) {
+        pixels[pixelIndex + 3] = 0;
+        continue;
+      }
+      const depth = Math.sqrt(1 - distanceSquared);
+      const latitude = Math.asin(relativeY * cosTilt + depth * sinTilt);
+      const longitude = Math.atan2(relativeX, depth * cosTilt - relativeY * sinTilt) - weatherGlobeRotation;
+      const sourceX = Math.floor(((longitude + Math.PI) / (Math.PI * 2)) * sourceWidth) % sourceWidth;
+      const sourceY = Math.floor((Math.PI / 2 - latitude) / Math.PI * sourceHeight);
+      const sourceIndex = sourcePixels
+        ? (Math.max(0, Math.min(sourceHeight - 1, sourceY)) * sourceWidth + (sourceX < 0 ? sourceX + sourceWidth : sourceX)) * 4
+        : -1;
+      let red = 7;
+      let green = 29;
+      let blue = 61;
+      if (sourceIndex >= 0) {
+        red = sourcePixels[sourceIndex];
+        green = sourcePixels[sourceIndex + 1];
+        blue = sourcePixels[sourceIndex + 2];
+      }
+      const light = Math.max(-0.2, relativeX * -0.42 + relativeY * 0.46 + depth * 0.78);
+      const illumination = .32 + .73 * Math.max(0, Math.min(1, (light + .2) / .72));
+      const edge = Math.pow(1 - depth, 2.7);
+      pixels[pixelIndex] = Math.min(255, red * illumination + 28 * edge);
+      pixels[pixelIndex + 1] = Math.min(255, green * illumination + 73 * edge);
+      pixels[pixelIndex + 2] = Math.min(255, blue * illumination + 140 * edge);
+      pixels[pixelIndex + 3] = 255;
+    }
+  }
+  context.putImageData(output, 0, 0);
+
+  if (weatherGlobeLatitude !== null && weatherGlobeLongitude !== null) {
+    const cosLatitude = Math.cos(weatherGlobeLatitude);
+    const rotatedLongitude = weatherGlobeLongitude + weatherGlobeRotation;
+    const depth = cosLatitude * Math.cos(rotatedLongitude);
+    const horizontal = cosLatitude * Math.sin(rotatedLongitude);
+    const vertical = Math.sin(weatherGlobeLatitude);
+    const x = horizontal;
+    const y = vertical * cosTilt - depth * sinTilt;
+    const facing = vertical * sinTilt + depth * cosTilt;
+    if (facing > .015) {
+      const markerX = centerX + x * radius;
+      const markerY = centerY - y * radius;
+      const markerRadius = Math.max(6, Math.min(width, height) * .018);
+      context.save();
+      context.translate(markerX, markerY);
+      context.beginPath();
+      context.arc(0, 0, markerRadius * 1.7, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(255,255,255,.92)";
+      context.lineWidth = Math.max(1.5, markerRadius * .22);
+      context.stroke();
+      context.beginPath();
+      context.arc(0, 0, markerRadius, 0, Math.PI * 2);
+      context.fillStyle = "#d95d39";
+      context.fill();
+      context.beginPath();
+      context.arc(0, 0, markerRadius * .35, 0, Math.PI * 2);
+      context.fillStyle = "#fff";
+      context.fill();
+      context.restore();
+    }
+  }
+}
+
+function resizeWeatherGlobe() {
+  const canvas = document.getElementById("weather-renderer");
+  const bounds = canvas.getBoundingClientRect();
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(bounds.width * ratio));
+  canvas.height = Math.max(1, Math.round(bounds.height * ratio));
+  drawWeatherGlobe();
+}
+
+function animateWeatherGlobe(now) {
+  const deltaSeconds = Math.min((now - (animateWeatherGlobe.lastFrame || now)) / 1000, .05);
+  weatherGlobeRotation += (Math.PI * 2 / 94) * deltaSeconds;
+  animateWeatherGlobe.lastFrame = now;
+  drawWeatherGlobe();
+  weatherGlobeFrame = requestAnimationFrame(animateWeatherGlobe);
+}
+
+async function loadWeatherSatelliteData() {
+  const status = document.getElementById("weather-data-status");
+  status.textContent = "Loading NASA satellite precipitation…";
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - 2);
+  const time = date.toISOString().slice(0, 10);
+  const url = `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?service=WMS&request=GetMap&version=1.1.1&layers=IMERG_Precipitation_Rate&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=2048&height=1024&format=image/png&time=${time}`;
+  try {
+    const image = await loadEarthImage(url);
+    weatherGlobeImage = image;
+    weatherGlobeSource = document.createElement("canvas");
+    weatherGlobeSource.width = 2048;
+    weatherGlobeSource.height = 1024;
+    const sourceContext = weatherGlobeSource.getContext("2d", { willReadFrequently: true });
+    sourceContext.drawImage(image, 0, 0, 2048, 1024);
+    weatherGlobePixels = sourceContext.getImageData(0, 0, 2048, 1024).data;
+    drawWeatherGlobe();
+    status.textContent = `NASA GPM IMERG precipitation · ${time}`;
+  } catch (error) {
+    console.error("Satellite precipitation imagery could not be loaded:", error);
+    status.textContent = "Satellite imagery unavailable. Forecast data remains available.";
+  }
+}
+
+function openWeatherView() {
+  const modal = document.getElementById("weather-modal");
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  resizeWeatherGlobe();
+  loadWeatherSatelliteData();
+  refreshSelectedWeatherForecast();
+  startWeatherAutoRefresh();
+  if (!weatherGlobeFrame) weatherGlobeFrame = requestAnimationFrame(animateWeatherGlobe);
+  document.querySelector(".weather-dialog").focus();
+}
+
+function closeWeatherView() {
+  document.getElementById("weather-modal").hidden = true;
+  document.body.style.overflow = "";
+  cancelAnimationFrame(weatherGlobeFrame);
+  weatherGlobeFrame = 0;
+  stopWeatherAutoRefresh();
+  document.getElementById("weather-open").focus();
+}
+
 async function loadCountryBoundaryMeshes() {
   const [response, topojson] = await Promise.all([
     fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json"),
@@ -347,6 +641,32 @@ function drawLandFeatures(context, features, width, height) {
   });
 }
 
+function drawAntarcticaCap(context, width, height, fillStyle) {
+  const coastline = [
+    [0, .90], [.06, .91], [.12, .895], [.18, .90], [.24, .91], [.29, .89],
+    [.32, .86], [.34, .84], [.36, .86], [.39, .89], [.45, .91], [.51, .90],
+    [.58, .91], [.64, .89], [.70, .90], [.76, .89], [.82, .90], [.88, .885],
+    [.94, .90], [1, .89]
+  ];
+  context.beginPath();
+  context.moveTo(coastline[0][0] * width, coastline[0][1] * height);
+  for (let index = 1; index < coastline.length; index += 1) {
+    const [x, y] = coastline[index];
+    const [nextX, nextY] = coastline[Math.min(index + 1, coastline.length - 1)];
+    context.quadraticCurveTo(
+      x * width,
+      y * height,
+      (x + nextX) * width / 2,
+      (y + nextY) * height / 2
+    );
+  }
+  context.lineTo(width, height);
+  context.lineTo(0, height);
+  context.closePath();
+  context.fillStyle = fillStyle;
+  context.fill();
+}
+
 function strokeMapLines(context, lines, width, height) {
   context.beginPath();
   lines.forEach((line) => {
@@ -377,6 +697,10 @@ function buildDetailedDayMap(fallbackMap, boundaries, satelliteImage) {
   canvas.height = height;
   const context = canvas.getContext("2d");
   context.drawImage(satelliteImage || fallbackMap, 0, 0, width, height);
+  const antarcticaGradient = context.createLinearGradient(0, height * .84, 0, height);
+  antarcticaGradient.addColorStop(0, "#e9eff1");
+  antarcticaGradient.addColorStop(1, "#cbd8de");
+  drawAntarcticaCap(context, width, height, antarcticaGradient);
   if (!boundaries) return canvas;
 
   context.strokeStyle = "rgba(230, 241, 252, .06)";
@@ -416,6 +740,7 @@ function buildLandMask(fallbackMap, boundaries) {
   const context = canvas.getContext("2d");
   if (boundaries) drawLandFeatures(context, boundaries.land, width, height);
   else context.drawImage(fallbackMap, 0, 0, width, height);
+  drawAntarcticaCap(context, width, height, "#fff");
   return canvas;
 }
 
@@ -424,12 +749,12 @@ function loadDetailedEarthTexture(fallbackMap) {
     console.error("Detailed country borders could not be loaded:", error);
     return null;
   });
-  const imagery = loadEarthImage(earthImageryUrl).catch((error) => {
-    console.warn("Satellite imagery could not be loaded; using the atlas map instead:", error);
-    return null;
-  });
   const nightLights = loadEarthImage(earthNightLightsUrl).catch((error) => {
     console.warn("Night-light imagery could not be loaded:", error);
+    return null;
+  });
+  const imagery = loadEarthImage(earthImageryUrl).catch((error) => {
+    console.warn("Satellite imagery could not be loaded; using the atlas map instead:", error);
     return null;
   });
   Promise.all([boundaries, imagery, nightLights])
@@ -663,7 +988,7 @@ function renderCountries() {
   visibleCountries.forEach((country, index) => {
     const card = document.createElement("a");
     card.className = "country-card";
-    card.href = `country.html?code=${encodeURIComponent(country.code)}`;
+    setProfileLink(card, country);
     card.dataset.countryCode = country.code;
     card.setAttribute("aria-label", `View ${country.name} country details`);
     card.style.setProperty("--card-index", String(Math.min(index, 20)));
@@ -741,6 +1066,7 @@ async function loadCountries() {
     totalLabel.textContent = `${numberFormat.format(countries.length)} places / one world`;
     grid.hidden = false;
     renderCountries();
+    populateWeatherLocations();
   } catch (error) {
     console.error("Unable to load country data:", error);
     totalLabel.textContent = "Atlas unavailable";
@@ -775,6 +1101,49 @@ filterButtons.forEach((button) => {
 });
 
 document.getElementById("retry-button").addEventListener("click", loadCountries);
+
+document.getElementById("weather-open").addEventListener("click", openWeatherView);
+document.getElementById("weather-close").addEventListener("click", closeWeatherView);
+document.getElementById("weather-backdrop").addEventListener("click", closeWeatherView);
+document.getElementById("weather-refresh").addEventListener("click", () => {
+  loadWeatherSatelliteData();
+  refreshSelectedWeatherForecast();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.getElementById("weather-modal").hidden) closeWeatherView();
+});
+
+const weatherCanvas = document.getElementById("weather-renderer");
+weatherCanvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  weatherGlobeDragging = true;
+  weatherGlobePointer = event.pointerId;
+  weatherGlobeLastX = event.clientX;
+  weatherGlobeLastY = event.clientY;
+  weatherCanvas.setPointerCapture(event.pointerId);
+  cancelAnimationFrame(weatherGlobeFrame);
+  weatherGlobeFrame = 0;
+});
+weatherCanvas.addEventListener("pointermove", (event) => {
+  if (!weatherGlobeDragging || event.pointerId !== weatherGlobePointer) return;
+  const bounds = weatherCanvas.getBoundingClientRect();
+  weatherGlobeRotation += (event.clientX - weatherGlobeLastX) * Math.PI * 2 / bounds.width;
+  weatherGlobeTilt = Math.max(-Math.PI / 2, Math.min(Math.PI / 2,
+    weatherGlobeTilt + (event.clientY - weatherGlobeLastY) * Math.PI * 2 / bounds.height));
+  weatherGlobeLastX = event.clientX;
+  weatherGlobeLastY = event.clientY;
+  drawWeatherGlobe();
+});
+const stopWeatherDrag = (event) => {
+  if (event.pointerId !== weatherGlobePointer) return;
+  weatherGlobeDragging = false;
+  weatherGlobePointer = null;
+  animateWeatherGlobe.lastFrame = 0;
+  weatherGlobeFrame = requestAnimationFrame(animateWeatherGlobe);
+};
+weatherCanvas.addEventListener("pointerup", stopWeatherDrag);
+weatherCanvas.addEventListener("pointercancel", stopWeatherDrag);
+window.addEventListener("resize", resizeWeatherGlobe);
 grid.addEventListener("pointerover", (event) => {
   const card = event.target.closest(".country-card");
   if (card && card.contains(event.relatedTarget)) return;
