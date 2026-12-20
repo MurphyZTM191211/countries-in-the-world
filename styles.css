@@ -985,7 +985,7 @@ h1, h2, h3, p { margin-top: 0; }
   .postcard-strip figure { min-height: 118px; }
   .country-detail-grid { grid-template-columns: 1fr; }
   .country-about-heading h2 { font-size: 40px; }
-  .country-pagination { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .country-pagination { grid-template-columns: 1fr 1fr; gap: 6px; } 
   .country-step { min-height: 72px; padding: 10px 25px 10px 9px; }
   .country-step.previous { padding-left: 25px; }
   .country-step strong { font-size: 11px; }
