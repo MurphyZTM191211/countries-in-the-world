@@ -1279,7 +1279,7 @@ earthCanvas.addEventListener("pointerleave", () => {
   }
   drawEarthFrame();
 });
-  
+
 const themeToggle = document.getElementById("theme-toggle");
 const savedTheme = localStorage.getItem("atlas-theme");
 const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
