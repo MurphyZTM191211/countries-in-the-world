@@ -1,4 +1,10 @@
-const countryCode = new URLSearchParams(window.location.search).get("code")?.toUpperCase();
+const queriedCountryCode = new URLSearchParams(window.location.search).get("code")?.toUpperCase();
+const countryCode = queriedCountryCode || sessionStorage.getItem("selected-country-code")?.toUpperCase();
+
+if (queriedCountryCode) {
+  sessionStorage.setItem("selected-country-code", queriedCountryCode);
+  window.history.replaceState({}, "", "country.html");
+}
 const profile = document.getElementById("country-profile");
 const loading = document.getElementById("country-loading");
 const errorState = document.getElementById("country-error");
@@ -134,7 +140,10 @@ function setNeighborLink(link, country, label) {
   }
 
   link.hidden = false;
-  link.href = `country.html?code=${encodeURIComponent(country.code)}`;
+  link.href = "country.html";
+  link.addEventListener("click", () => {
+    sessionStorage.setItem("selected-country-code", country.code);
+  });
   link.querySelector("strong").textContent = country.name;
   link.setAttribute("aria-label", `${label}: ${country.name}`);
 }
