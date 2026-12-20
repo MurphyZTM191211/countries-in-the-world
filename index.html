@@ -50,6 +50,7 @@
         </div>
         <div class="hero-visual" aria-label="Interactive rotating Earth">
           <span class="visual-label">THE WORLD · POLITICAL ATLAS</span>
+          <button class="weather-open-button" id="weather-open" type="button" aria-haspopup="dialog" aria-controls="weather-modal"><span aria-hidden="true">☁</span> Weather</button>
           <span class="visual-coordinate coordinate-top" id="earth-coordinate">LAT 0° · LON 0°</span>
           <div class="earth-stage">
             <div class="earth-globe" id="earth-globe" role="group" aria-label="Rotating globe with selectable country locations">
@@ -76,6 +77,7 @@
                 <path d="m445 206 20-9 22 7 15 17-4 22-14 17-8 32-17 19-17-8-8-23-15-16 4-29z"/>
                 <path d="m557 275 21-12 27 6 24 18 9 24-14 17-28 4-24-13-17-22z"/>
                 <path d="m632 177 6-7 7 7-4 12-7 5zM674 229l10-4 6 11-7 14-8-7z"/>
+                <path d="M0 325Q23 329 47 323T91 322Q112 326 130 324T174 326Q195 324 215 327Q228 326 236 319L243 307 250 302 256 311Q260 321 273 325Q303 329 328 326T377 324Q400 328 422 325T467 327Q493 323 518 325T566 323Q593 327 617 323T667 324Q692 327 720 324V360H0Z"/>
               </g>
             </g>
               </svg>
@@ -99,6 +101,64 @@
           <span class="visual-caption">DRAG TO ROTATE · CLICK A LOCATION TO CENTER</span>
         </div>
       </section>
+
+      <div class="weather-modal" id="weather-modal" hidden>
+        <button class="weather-backdrop" id="weather-backdrop" type="button" aria-label="Close weather view"></button>
+        <section class="weather-dialog" role="dialog" aria-modal="true" aria-labelledby="weather-title" tabindex="-1">
+          <header class="weather-header">
+            <div>
+              <p class="weather-kicker">SATELLITE OBSERVATIONS · LOCAL FORECASTS</p>
+              <h2 id="weather-title">Weather globe</h2>
+            </div>
+            <div class="weather-header-actions">
+              <button class="weather-refresh-button" id="weather-refresh" type="button">Refresh data</button>
+              <button class="weather-close-button" id="weather-close" type="button" aria-label="Close weather view">×</button>
+            </div>
+          </header>
+          <div class="weather-content">
+            <section class="weather-satellite-panel" aria-label="Satellite precipitation globe">
+              <div class="weather-globe" id="weather-globe">
+                <canvas id="weather-renderer" role="img" aria-label="Rotating globe showing NASA satellite precipitation observations"></canvas>
+              </div>
+              <p class="weather-source-label">NASA GPM IMERG · SATELLITE PRECIPITATION</p>
+              <p class="weather-data-status" id="weather-data-status" aria-live="polite">Satellite layer loads when the weather view opens.</p>
+              <p class="weather-data-note">Satellite precipitation shows observed or estimated recent conditions, not a forecast. Forecast details use Open-Meteo weather models.</p>
+            </section>
+            <section class="weather-forecast-panel" aria-label="Five-day weather forecast">
+              <label class="weather-location-label" for="weather-location">Forecast location</label>
+              <select id="weather-location" disabled>
+                <option value="">Loading places…</option>
+              </select>
+              <div class="weather-forecast-status" id="weather-forecast-status" aria-live="polite">Choose a place to load its forecast.</div>
+              <div class="weather-forecast-current" id="weather-forecast-current" hidden></div>
+              <div class="weather-detail-buttons" role="group" aria-label="Weather detail information">
+                <button class="weather-detail-button active" id="weather-wind-button" type="button" aria-pressed="true" aria-controls="weather-wind-detail">Wind Direction</button>
+                <button class="weather-detail-button" id="weather-cloud-button" type="button" aria-pressed="false" aria-controls="weather-cloud-detail">Clouds</button>
+              </div>
+              <div class="weather-detail-panel" id="weather-wind-detail" aria-live="polite">
+                <div class="weather-detail-globe-shell">
+                  <canvas id="weather-wind-globe" role="img" aria-label="Wind direction globe"></canvas>
+                </div>
+                <div class="weather-detail-copy">
+                  <span class="weather-detail-icon" id="weather-wind-arrow" aria-hidden="true">↑</span>
+                  <div><strong id="weather-wind-direction">Waiting for weather data…</strong><span id="weather-wind-bearing">Wind direction</span></div>
+                </div>
+              </div>
+              <div class="weather-detail-panel" id="weather-cloud-detail" hidden aria-live="polite">
+                <div class="weather-detail-globe-shell">
+                  <canvas id="weather-cloud-globe" role="img" aria-label="Cloud cover globe"></canvas>
+                </div>
+                <div class="weather-detail-copy">
+                  <span class="weather-detail-icon weather-cloud-icon" aria-hidden="true">☁</span>
+                  <div><strong id="weather-cloud-cover">Waiting for weather data…</strong><span id="weather-cloud-description">Current cloud cover</span></div>
+                </div>
+              </div>
+              <div class="weather-forecast-days" id="weather-forecast-days"></div>
+              <p class="weather-forecast-updated" id="weather-forecast-updated"><span class="weather-live-dot" aria-hidden="true"></span> Live data refreshes every 5 minutes</p>
+            </section>
+          </div>
+        </section>
+      </div>
 
       <section class="countries-section" id="countries" aria-labelledby="countries-title">
         <div class="section-topline"><span>THE COUNTRY DIRECTORY <b>01 / 02</b></span><span id="country-total">Loading the world…</span></div>
