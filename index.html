@@ -131,28 +131,6 @@
               </select>
               <div class="weather-forecast-status" id="weather-forecast-status" aria-live="polite">Choose a place to load its forecast.</div>
               <div class="weather-forecast-current" id="weather-forecast-current" hidden></div>
-              <div class="weather-detail-buttons" role="group" aria-label="Weather detail information">
-                <button class="weather-detail-button active" id="weather-wind-button" type="button" aria-pressed="true" aria-controls="weather-wind-detail">Wind Direction</button>
-                <button class="weather-detail-button" id="weather-cloud-button" type="button" aria-pressed="false" aria-controls="weather-cloud-detail">Clouds</button>
-              </div>
-              <div class="weather-detail-panel" id="weather-wind-detail" aria-live="polite">
-                <div class="weather-detail-globe-shell">
-                  <canvas id="weather-wind-globe" role="img" aria-label="Wind direction globe"></canvas>
-                </div>
-                <div class="weather-detail-copy">
-                  <span class="weather-detail-icon" id="weather-wind-arrow" aria-hidden="true">↑</span>
-                  <div><strong id="weather-wind-direction">Waiting for weather data…</strong><span id="weather-wind-bearing">Wind direction</span></div>
-                </div>
-              </div>
-              <div class="weather-detail-panel" id="weather-cloud-detail" hidden aria-live="polite">
-                <div class="weather-detail-globe-shell">
-                  <canvas id="weather-cloud-globe" role="img" aria-label="Cloud cover globe"></canvas>
-                </div>
-                <div class="weather-detail-copy">
-                  <span class="weather-detail-icon weather-cloud-icon" aria-hidden="true">☁</span>
-                  <div><strong id="weather-cloud-cover">Waiting for weather data…</strong><span id="weather-cloud-description">Current cloud cover</span></div>
-                </div>
-              </div>
               <div class="weather-forecast-days" id="weather-forecast-days"></div>
               <p class="weather-forecast-updated" id="weather-forecast-updated"><span class="weather-live-dot" aria-hidden="true"></span> Live data refreshes every 5 minutes</p>
             </section>
